@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="bird math — Minimal, fast, unblocked browser gaming platform with cloud saves." />
+  <title>bird math</title>
+  <link rel="icon" type="image/svg+xml" href="assets/logo/logo.svg" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <div id="network-banner" class="system-banner system-banner--warning hidden" role="status" aria-live="polite">
+    <span>You are currently offline. Cloud saves and account features are paused until connection returns.</span>
+  </div>
+  <div id="supabase-config-banner" class="system-banner system-banner--info hidden" role="status">
+    <span>Cloud backend not configured. Running in local Guest Mode — configure Supabase in <code>script.js</code> to enable accounts and cloud sync.</span>
+    <button type="button" id="dismiss-config-banner" class="banner-close" aria-label="Dismiss notice">&times;</button>
+  </div>
+
+  <header class="navbar" id="navbar">
+    <div class="navbar-inner container">
+      <div class="navbar-left">
+        <a href="#home" class="brand" id="nav-brand" aria-label="bird math home">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span class="brand-wordmark">bird math</span>
+        </a>
+        <nav class="nav-links" aria-label="Primary navigation">
+          <button type="button" class="nav-link active" id="nav-home" data-nav="home">Home</button>
+          <button type="button" class="nav-link" id="nav-all-games" data-nav="all">All Games</button>
+          <div class="nav-dropdown">
+            <button type="button" class="nav-link nav-dropdown-trigger" id="nav-categories-btn" aria-expanded="false" aria-controls="categories-dropdown">
+              Categories
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+            </button>
+            <div class="dropdown-menu hidden" id="categories-dropdown" role="menu"></div>
+          </div>
+        </nav>
+      </div>
+
+      <div class="navbar-right">
+        <div class="search-box" role="search">
+          <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          <input type="search" id="search-input" class="search-input" placeholder="Search games or categories..." aria-label="Search games or categories" autocomplete="off" />
+          <button type="button" id="search-clear-btn" class="search-clear hidden" aria-label="Clear search">&times;</button>
+        </div>
+        <button type="button" id="auth-nav-btn" class="btn btn-primary btn-sm">Sign In</button>
+        <button type="button" id="profile-nav-btn" class="profile-btn hidden" aria-label="Open account dashboard">
+          <span class="profile-avatar" id="profile-nav-initial">U</span>
+          <span class="profile-name" id="profile-nav-username">Account</span>
+        </button>
+        <button type="button" id="mobile-menu-btn" class="mobile-menu-btn" aria-label="Toggle navigation menu" aria-expanded="false">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="mobile-nav hidden" id="mobile-nav">
+      <div class="mobile-nav-inner container">
+        <button type="button" class="mobile-nav-link" data-nav="home">Home</button>
+        <button type="button" class="mobile-nav-link" data-nav="all">All Games</button>
+        <div class="mobile-categories" id="mobile-categories-list"></div>
+      </div>
+    </div>
+  </header>
+
+  <main id="app-main" class="main-content">
+    <div id="home-view" class="container">
+      <div id="guest-notice-bar" class="guest-notice hidden">
+        <div class="guest-notice-text"><strong>Guest Mode:</strong> Progress is stored locally in this browser and can be lost if browser data is cleared.</div>
+        <button type="button" id="guest-notice-cta" class="btn btn-secondary btn-sm">Create Account for Cloud Saves</button>
+      </div>
+
+      <div id="catalog-error" class="state-box hidden" role="alert">
+        <h2>Unable to load game catalog</h2>
+        <p id="catalog-error-msg">Check that <code>games.json</code> exists and contains valid JSON.</p>
+        <button type="button" id="catalog-retry-btn" class="btn btn-primary">Retry</button>
+      </div>
+
+      <section class="catalog-section" id="featured-section" aria-labelledby="featured-heading">
+        <div class="section-header"><h2 id="featured-heading" class="section-title">Featured</h2><span class="section-meta">Curated selections</span></div>
+        <div class="game-grid game-grid--featured" id="featured-grid"></div>
+      </section>
+
+      <section class="catalog-section" id="popular-section" aria-labelledby="popular-heading">
+        <div class="section-header"><h2 id="popular-heading" class="section-title">Popular</h2><span class="section-meta">Most played</span></div>
+        <div class="game-grid" id="popular-grid"></div>
+      </section>
+
+      <section class="catalog-section" id="recent-section" aria-labelledby="recent-heading">
+        <div class="section-header"><h2 id="recent-heading" class="section-title">Recently Added</h2><span class="section-meta">Newest arrivals</span></div>
+        <div class="game-grid" id="recent-grid"></div>
+      </section>
+
+      <section class="catalog-section" id="all-games-section" aria-labelledby="all-games-heading">
+        <div class="section-header section-header--wrap">
+          <div><h2 id="all-games-heading" class="section-title">All Games</h2><span class="section-meta" id="all-games-count">0 games</span></div>
+          <div class="category-pills" id="category-pills" role="tablist" aria-label="Filter by category"></div>
+        </div>
+        <div class="game-grid" id="all-games-grid"></div>
+        <div id="catalog-empty" class="state-box hidden">
+          <h3>No matching games</h3>
+          <p>Try a different search term or clear your active category filter.</p>
+          <button type="button" id="reset-filters-btn" class="btn btn-secondary">Reset Filters</button>
+        </div>
+      </section>
+    </div>
+
+    <section id="player-view" class="player-view hidden" aria-label="Game player">
+      <div class="container player-container">
+        <div class="player-topbar">
+          <div class="player-topbar-left">
+            <button type="button" id="player-back-btn" class="btn btn-ghost btn-sm">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+              Back
+            </button>
+            <div class="player-title-group">
+              <h1 id="player-game-title" class="player-title">Game Title</h1>
+              <span id="player-game-category" class="badge">Category</span>
+            </div>
+          </div>
+          <div class="player-topbar-right">
+            <span id="player-save-badge" class="save-badge" title="Save status">Checking...</span>
+            <button type="button" id="player-favorite-btn" class="btn btn-secondary btn-sm" aria-pressed="false" title="Toggle favorite">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+              <span id="player-favorite-label">Favorite</span>
+            </button>
+            <button type="button" id="player-refresh-btn" class="btn btn-secondary btn-sm" title="Restart game">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+              Restart
+            </button>
+            <button type="button" id="player-fullscreen-btn" class="btn btn-secondary btn-sm" title="Toggle fullscreen">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+              Fullscreen
+            </button>
+          </div>
+        </div>
+
+        <div class="player-stage" id="player-stage">
+          <div class="player-overlay" id="player-loading"><div class="spinner" aria-hidden="true"></div><p>Loading game...</p></div>
+          <div class="player-overlay hidden" id="player-error" role="alert">
+            <h3>Game failed to load</h3>
+            <p id="player-error-msg">The game file could not be reached or failed to respond.</p>
+            <div class="player-error-actions">
+              <button type="button" id="player-error-retry" class="btn btn-primary btn-sm">Try Again</button>
+              <button type="button" id="player-error-back" class="btn btn-secondary btn-sm">Return to Library</button>
+            </div>
+          </div>
+          <iframe id="player-iframe" class="player-iframe" title="Game viewport" sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-forms" allow="fullscreen"></iframe>
+        </div>
+
+        <div class="player-footer">
+          <p id="player-description" class="player-description"></p>
+          <div id="player-guest-bar" class="player-guest-bar hidden">
+            <span>Playing as Guest — progress is saved only on this browser.</span>
+            <button type="button" id="player-guest-signup-btn" class="link-btn">Sign in to enable cloud saves</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner"><span class="footer-brand">bird math</span><span class="footer-note">Minimal browser gaming platform.</span></div>
+  </footer>
+
+  <div id="auth-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+    <div class="modal-backdrop" data-close-modal="auth-modal"></div>
+    <div class="modal-card">
+      <div class="modal-header"><h2 id="auth-modal-title">Account</h2><button type="button" id="auth-close-btn" class="modal-close" aria-label="Close modal">&times;</button></div>
+      <div class="auth-tabs" id="auth-tabs">
+        <button type="button" class="auth-tab active" data-auth-tab="login">Sign In</button>
+        <button type="button" class="auth-tab" data-auth-tab="register">Create Account</button>
+      </div>
+
+      <form id="auth-login-form" class="auth-form" novalidate>
+        <div class="field"><label for="login-email">Email</label><input type="email" id="login-email" required autocomplete="email" placeholder="you@example.com" /></div>
+        <div class="field"><label for="login-password">Password</label><input type="password" id="login-password" required autocomplete="current-password" placeholder="Your password" /></div>
+        <div id="login-error" class="form-error hidden" role="alert"></div>
+        <button type="submit" id="login-submit-btn" class="btn btn-primary btn-full">Sign In</button>
+        <div class="auth-footer-links"><button type="button" id="auth-forgot-link" class="link-btn">Forgot password?</button></div>
+      </form>
+
+      <form id="auth-register-form" class="auth-form hidden" novalidate>
+        <div class="field"><label for="reg-username">Username</label><input type="text" id="reg-username" required minlength="3" maxlength="24" autocomplete="username" placeholder="player_one" /></div>
+        <div class="field"><label for="reg-email">Email</label><input type="email" id="reg-email" required autocomplete="email" placeholder="you@example.com" /></div>
+        <div class="field"><label for="reg-password">Password</label><input type="password" id="reg-password" required minlength="8" autocomplete="new-password" placeholder="Minimum 8 characters" /></div>
+        <div id="reg-error" class="form-error hidden" role="alert"></div>
+        <button type="submit" id="reg-submit-btn" class="btn btn-primary btn-full">Create Account</button>
+        <p class="form-hint">A 6-digit verification code will be sent to your email before cloud saves are enabled.</p>
+      </form>
+
+      <form id="auth-verify-form" class="auth-form hidden" novalidate>
+        <p class="verify-intro">Enter the 6-digit verification code sent to <strong id="verify-email-display"></strong>.</p>
+        <div class="field"><label for="verify-code-input">Verification Code</label><input type="text" id="verify-code-input" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code" placeholder="000000" class="otp-input" /></div>
+        <div id="verify-msg" class="form-success hidden" role="status"></div>
+        <div id="verify-error" class="form-error hidden" role="alert"></div>
+        <button type="submit" id="verify-submit-btn" class="btn btn-primary btn-full">Verify Email</button>
+        <div class="auth-footer-links"><button type="button" id="verify-resend-btn" class="link-btn">Resend code</button><button type="button" id="verify-back-btn" class="link-btn">Back to sign in</button></div>
+      </form>
+
+      <form id="auth-reset-form" class="auth-form hidden" novalidate>
+        <p class="verify-intro">Enter your account email and we will send a password reset link.</p>
+        <div class="field"><label for="reset-email">Email</label><input type="email" id="reset-email" required autocomplete="email" placeholder="you@example.com" /></div>
+        <div id="reset-msg" class="form-success hidden" role="status"></div>
+        <div id="reset-error" class="form-error hidden" role="alert"></div>
+        <button type="submit" id="reset-submit-btn" class="btn btn-primary btn-full">Send Reset Link</button>
+        <div class="auth-footer-links"><button type="button" id="auth-back-to-login" class="link-btn">Back to sign in</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div id="dashboard-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="dash-title">
+    <div class="modal-backdrop" data-close-modal="dashboard-modal"></div>
+    <div class="modal-card modal-card--wide">
+      <div class="modal-header">
+        <div><h2 id="dash-title">Account Dashboard</h2><p class="modal-subtitle">Profile, saved progress, and activity</p></div>
+        <button type="button" id="dashboard-close-btn" class="modal-close" aria-label="Close dashboard">&times;</button>
+      </div>
+      <div class="dash-body">
+        <section class="dash-profile-card">
+          <div class="dash-profile-main">
+            <div class="dash-avatar" id="dash-avatar">U</div>
+            <div>
+              <div class="dash-name-row"><h3 id="dash-username">Player</h3><span id="dash-verified-badge" class="badge">Unverified</span></div>
+              <p id="dash-email" class="dash-meta">email@example.com</p>
+              <p id="dash-created-at" class="dash-meta">Member since —</p>
+            </div>
+          </div>
+          <div class="dash-profile-actions">
+            <button type="button" id="dash-verify-trigger" class="btn btn-primary btn-sm hidden">Verify Email</button>
+            <button type="button" id="dash-signout-btn" class="btn btn-secondary btn-sm">Sign Out</button>
+          </div>
+        </section>
+
+        <section class="dash-stats" aria-label="Account statistics">
+          <div class="stat-box"><span class="stat-value" id="dash-stat-played">0</span><span class="stat-label">Total Plays</span></div>
+          <div class="stat-box"><span class="stat-value" id="dash-stat-favorites">0</span><span class="stat-label">Favorites</span></div>
+          <div class="stat-box"><span class="stat-value" id="dash-stat-saves">0</span><span class="stat-label">Cloud Saves</span></div>
+          <div class="stat-box"><span class="stat-value" id="dash-stat-highscore">0</span><span class="stat-label">Top High Score</span></div>
+        </section>
+
+        <div class="dash-two-col">
+          <section class="dash-panel"><h4>Recently Played</h4><ul id="dash-recent-list" class="dash-list"></ul></section>
+          <section class="dash-panel"><h4>Favorites</h4><ul id="dash-favorites-list" class="dash-list"></ul></section>
+        </div>
+
+        <section class="dash-panel">
+          <h4>Saved Game Progress</h4>
+          <div class="table-wrap">
+            <table class="dash-table">
+              <thead><tr><th>Game</th><th>Level</th><th>High Score</th><th>Last Played</th><th></th></tr></thead>
+              <tbody id="dash-saves-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="dash-panel">
+          <h4>Account Settings</h4>
+          <div class="dash-two-col">
+            <form id="dash-settings-form" class="dash-form" novalidate>
+              <div class="field"><label for="dash-new-username">Update Username</label><input type="text" id="dash-new-username" minlength="3" maxlength="24" required /></div>
+              <div id="dash-settings-msg" class="form-hint"></div>
+              <button type="submit" id="dash-username-submit" class="btn btn-secondary btn-sm">Save Username</button>
+            </form>
+            <form id="dash-password-form" class="dash-form" novalidate>
+              <div class="field"><label for="dash-new-password">New Password</label><input type="password" id="dash-new-password" minlength="8" required placeholder="Minimum 8 characters" /></div>
+              <div id="dash-password-msg" class="form-hint"></div>
+              <button type="submit" id="dash-password-submit" class="btn btn-secondary btn-sm">Update Password</button>
+            </form>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+  <script src="script.js"></script>
+</body>
+</html>
