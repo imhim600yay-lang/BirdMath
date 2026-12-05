@@ -1,0 +1,30 @@
+# bird math
+
+A minimal, responsive HTML5 browser gaming platform with a dynamic `games.json` catalog, embedded game player, Guest Mode, Supabase Authentication (with 6-digit email OTP verification), and cross-device cloud saves.
+
+Designed for zero-backend static hosting on **GitHub Pages** backed by **Supabase**.
+
+---
+
+## Included Games
+
+1. **Serpent** (`Arcade`, cloud save enabled)
+2. **Prism Break** (`Arcade`, cloud save + level resume enabled)
+3. **Drift Ascent** (`Action`, cloud save enabled)
+4. **Apex Lane** (`Racing`, cloud save enabled)
+5. **Velocity Pong** (`Sports`, cloud save enabled)
+6. **Pulse Reflex** (`Casual`, cloud save enabled)
+7. **Signal Grid** (`Strategy`, cloud save + stage resume enabled)
+8. **Tile Shift** (`Puzzle`, demonstrates unsupported cloud-save status)
+
+---
+
+## 1. Supabase Configuration
+
+1. Create a project at [supabase.com](https://supabase.com).
+2. Open **SQL Editor**, paste the full contents of `supabase/schema.sql`, and execute it.
+3. Open **Project Settings → API** and copy your **Project URL** and **anon public** key (never place `service_role` in frontend code).
+4. Open `script.js` and replace the placeholders in `BIRD_MATH_CONFIG`:
+   ```js
+   SUPABASE_URL: "https://YOUR_PROJECT_REF.supabase.co",
+   SUPABASE_ANON_KEY: "YOUR_SUPABASE_ANON_KEY",

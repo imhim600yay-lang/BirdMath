@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Apex Lane — bird math</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #0c0d10; color: #f3f4f6; font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; user-select: none; }
+    .hud { width: min(92vw, 360px); display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 13px; color: #9ca3af; }
+    .hud strong { color: #f3f4f6; font-family: ui-monospace, monospace; }
+    canvas { width: min(92vw, 360px); height: min(72vh, 520px); background: #13151a; border: 1px solid #252932; border-radius: 6px; touch-action: manipulation; }
+    .controls { margin-top: 10px; display: flex; gap: 10px; align-items: center; font-size: 12px; color: #6b7280; }
+    button { background: #1b1e25; color: #f3f4f6; border: 1px solid #343a46; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="hud"><span>Distance: <strong id="score">0</strong></span><span>Tier: <strong id="level">1</strong></span><span>Best: <strong id="best">0</strong></span></div>
+  <canvas id="road" width="320" height="480"></canvas>
+  <div class="controls"><button id="restart-btn" type="button">Restart</button><span>Left / Right arrows or tap sides</span></div>
+  <script>
+    const GAME_ID = "apex-lane";
+    const canvas = document.getElementById("road"), ctx = canvas.getContext("2d");
+    const LANES = 4, LANE_W = canvas.width / LANES;
+    let playerLane = 1, obstacles = [], score = 0, bestScore = 0, level = 1, dashOffset = 0, frame = 0, gameOver = false;
+
+    function notifySave() {
+      if (window.parent === window) return;
+      const achievements = score >= 200 ? ["apex_200"] : [];
+      window.parent.postMessage({ type: "BIRD_MATH_SAVE", gameId: GAME_ID, payload: { currentLevel: level, highScore: bestScore, achievements, progressData: { lastDistance: score } } }, window.location.origin);
+    }
+
+    window.addEventListener("message", (event) => {
+      if (event.origin !== window.location.origin) return;
+      const msg = event.data;
+      if (msg && msg.type === "BIRD_MATH_LOAD_SAVE" && msg.gameId === GAME_ID && msg.saveData) {
+        bestScore = Math.max(bestScore, Number(msg.saveData.highScore || 0));
+        updateHud();
+      }
+    });
+
+    function updateHud() {
+      document.getElementById("score").textContent = score;
+      document.getElementById("level").textContent = level;
+      document.getElementById("best").textContent = bestScore;
+    }
+
+    function resetGame() { playerLane = 1; obstacles = []; score = 0; level = 1; frame = 0; gameOver = false; updateHud(); }
+    function moveLane(delta) { if (!gameOver) playerLane = Math.max(0, Math.min(LANES - 1, playerLane + delta)); }
+
+    function step() {
+      if (!gameOver) {
+        frame++;
+        const speed = 4 + (level - 1) * 0.7;
+        dashOffset = (dashOffset + speed) % 36;
+        if (frame % Math.max(20, 42 - level * 3) === 0) obstacles.push({ lane: Math.floor(Math.random() * LANES), y: -64, h: 56 });
+        if (frame % 6 === 0) {
+          score += 1; level = Math.floor(score / 80) + 1;
+          if (score > bestScore) bestScore = score;
+          updateHud();
+        }
+        for (const o of obstacles) {
+          o.y += speed;
+          if (o.lane === playerLane && o.y + o.h > 396 && o.y < 446) { gameOver = true; notifySave(); }
+        }
+        obstacles = obstacles.filter((o) => o.y < canvas.height + 70);
+      }
+
+      ctx.fillStyle = "#13151a"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = "#252932"; ctx.lineWidth = 2; ctx.setLineDash([18, 18]); ctx.lineDashOffset = -dashOffset;
+      for (let i = 1; i < LANES; i++) { ctx.beginPath(); ctx.moveTo(i * LANE_W, 0); ctx.lineTo(i * LANE_W, canvas.height); ctx.stroke(); }
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = "#4b5563";
+      for (const o of obstacles) ctx.fillRect(o.lane * LANE_W + 18, o.y, LANE_W - 36, o.h);
+      ctx.fillStyle = "#e09f3e";
+      ctx.fillRect(playerLane * LANE_W + 18, 392, LANE_W - 36, 58);
+
+      if (gameOver) {
+        ctx.fillStyle = "rgba(12,13,16,0.8)"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#f3f4f6"; ctx.textAlign = "center"; ctx.font = "600 20px sans-serif";
+        ctx.fillText("Collision", canvas.width / 2, canvas.height / 2 - 10);
+        ctx.fillStyle = "#9ca3af"; ctx.font = "13px sans-serif";
+        ctx.fillText("Press Space or Restart", canvas.width / 2, canvas.height / 2 + 16);
+      }
+      requestAnimationFrame(step);
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") moveLane(-1);
+      if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") moveLane(1);
+      if (gameOver && e.key === " ") resetGame();
+    });
+    canvas.addEventListener("pointerdown", (e) => { const rect = canvas.getBoundingClientRect(); moveLane(e.clientX - rect.left < rect.width / 2 ? -1 : 1); });
+    document.getElementById("restart-btn").addEventListener("click", resetGame);
+
+    resetGame(); requestAnimationFrame(step);
+    if (window.parent !== window) window.parent.postMessage({ type: "BIRD_MATH_READY", gameId: GAME_ID }, window.location.origin);
+  </script>
+</body>
+</html>

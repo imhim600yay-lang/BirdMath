@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Signal Grid — bird math</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #0c0d10; color: #f3f4f6; font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; user-select: none; }
+    .hud { width: min(92vw, 360px); display: flex; justify-content: space-between; margin-bottom: 12px; font-size: 13px; color: #9ca3af; }
+    .hud strong { color: #f3f4f6; font-family: ui-monospace, monospace; }
+    .grid { width: min(92vw, 360px); height: min(92vw, 360px); background: #13151a; border: 1px solid #252932; border-radius: 6px; padding: 12px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+    .node { border: 1px solid #2b313d; border-radius: 4px; background: #1a1e26; cursor: pointer; transition: background 120ms ease, border-color 120ms ease; }
+    .node.active { background: #e09f3e; border-color: #ebb055; }
+    .controls { margin-top: 12px; display: flex; gap: 10px; align-items: center; font-size: 12px; color: #6b7280; }
+    button.btn { background: #1b1e25; color: #f3f4f6; border: 1px solid #343a46; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="hud"><span>Stage: <strong id="level">1</strong></span><span>Moves: <strong id="moves">0</strong></span><span>Score: <strong id="score">0</strong></span></div>
+  <div id="grid" class="grid"></div>
+  <div class="controls"><button id="reset-btn" class="btn" type="button">Reset Stage</button><span>Clear all active nodes</span></div>
+  <script>
+    const GAME_ID = "signal-grid", SIZE = 5, gridEl = document.getElementById("grid");
+    let stage = 1, moves = 0, totalScore = 0, bestScore = 0, board = [], initialBoard = [];
+
+    function notifySave() {
+      if (window.parent === window) return;
+      window.parent.postMessage({ type: "BIRD_MATH_SAVE", gameId: GAME_ID, payload: { currentLevel: stage, highScore: bestScore, progressData: { stage, totalScore } } }, window.location.origin);
+    }
+
+    window.addEventListener("message", (event) => {
+      if (event.origin !== window.location.origin) return;
+      const msg = event.data;
+      if (msg && msg.type === "BIRD_MATH_LOAD_SAVE" && msg.gameId === GAME_ID && msg.saveData) {
+        bestScore = Math.max(bestScore, Number(msg.saveData.highScore || 0));
+        const savedStage = Number(msg.saveData.currentLevel || 1);
+        if (moves === 0 && savedStage > stage) {
+          stage = savedStage; totalScore = Number(msg.saveData.progressData?.totalScore || 0); generateStage();
+        }
+        updateHud();
+      }
+    });
+
+    function toggleCell(mat, r, c) {
+      for (const [dr, dc] of [[0,0],[1,0],[-1,0],[0,1],[0,-1]]) {
+        const nr = r + dr, nc = c + dc;
+        if (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE) mat[nr][nc] = !mat[nr][nc];
+      }
+    }
+
+    function generateStage() {
+      board = Array.from({ length: SIZE }, () => Array(SIZE).fill(false));
+      for (let i = 0; i < Math.min(18, 3 + stage * 2); i++) toggleCell(board, Math.floor(Math.random() * SIZE), Math.floor(Math.random() * SIZE));
+      if (board.every((row) => row.every((cell) => !cell))) toggleCell(board, 2, 2);
+      initialBoard = board.map((r) => [...r]); moves = 0; render();
+    }
+
+    function updateHud() {
+      document.getElementById("level").textContent = stage;
+      document.getElementById("moves").textContent = moves;
+      document.getElementById("score").textContent = totalScore;
+    }
+
+    function render() {
+      updateHud(); gridEl.innerHTML = "";
+      for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) {
+        const btn = document.createElement("button");
+        btn.type = "button"; btn.className = `node${board[r][c] ? " active" : ""}`;
+        btn.setAttribute("aria-label", `Node ${r + 1},${c + 1}`);
+        btn.addEventListener("click", () => {
+          toggleCell(board, r, c); moves += 1;
+          if (board.every((row) => row.every((cell) => !cell))) {
+            totalScore += Math.max(50, 250 - moves * 10);
+            if (totalScore > bestScore) bestScore = totalScore;
+            stage += 1; notifySave(); generateStage();
+          } else render();
+        });
+        gridEl.appendChild(btn);
+      }
+    }
+
+    document.getElementById("reset-btn").addEventListener("click", () => { board = initialBoard.map((r) => [...r]); moves = 0; render(); });
+    generateStage();
+    if (window.parent !== window) window.parent.postMessage({ type: "BIRD_MATH_READY", gameId: GAME_ID }, window.location.origin);
+  </script>
+</body>
+</html>

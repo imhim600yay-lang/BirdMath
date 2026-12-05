@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pulse Reflex — bird math</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #0c0d10; color: #f3f4f6; font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; user-select: none; }
+    .wrap { width: min(92vw, 520px); display: flex; flex-direction: column; gap: 14px; }
+    .hud { display: flex; justify-content: space-between; font-size: 13px; color: #9ca3af; }
+    .hud strong { color: #f3f4f6; font-family: ui-monospace, monospace; }
+    .pad { height: 280px; border-radius: 6px; border: 1px solid #252932; background: #13151a; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; cursor: pointer; text-align: center; padding: 20px; transition: background 120ms ease; }
+    .pad.waiting { background: #1b1712; border-color: #4b391e; }
+    .pad.ready { background: #11241c; border-color: #34d399; }
+    .pad.early { background: #261416; border-color: #f87171; }
+    .pad h2 { margin: 0; font-size: 22px; }
+    .pad p { margin: 0; font-size: 13px; color: #9ca3af; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hud"><span>Round: <strong id="round">1 / 5</strong></span><span>Avg: <strong id="avg">—</strong></span><span>Best Score: <strong id="best">0</strong></span></div>
+    <div id="pad" class="pad" role="button" tabindex="0"><h2 id="pad-title">Pulse Reflex</h2><p id="pad-sub">Click anywhere in this box to begin a 5-round reflex test.</p></div>
+  </div>
+  <script>
+    const GAME_ID = "pulse-reflex";
+    const pad = document.getElementById("pad"), padTitle = document.getElementById("pad-title"), padSub = document.getElementById("pad-sub");
+    let phase = "idle", timer = null, readyAt = 0, round = 0, times = [], bestScore = 0;
+
+    function notifySave(level, score, avgMs) {
+      if (window.parent === window) return;
+      window.parent.postMessage({ type: "BIRD_MATH_SAVE", gameId: GAME_ID, payload: { currentLevel: level, highScore: bestScore, progressData: { lastSeriesScore: score, lastAvgMs: avgMs, times } } }, window.location.origin);
+    }
+
+    window.addEventListener("message", (event) => {
+      if (event.origin !== window.location.origin) return;
+      const msg = event.data;
+      if (msg && msg.type === "BIRD_MATH_LOAD_SAVE" && msg.gameId === GAME_ID && msg.saveData) {
+        bestScore = Math.max(bestScore, Number(msg.saveData.highScore || 0));
+        document.getElementById("best").textContent = bestScore;
+      }
+    });
+
+    function startWaiting() {
+      clearTimeout(timer); phase = "waiting"; pad.className = "pad waiting";
+      padTitle.textContent = "Wait for Green..."; padSub.textContent = "Do not click early.";
+      timer = setTimeout(() => {
+        phase = "ready"; readyAt = performance.now(); pad.className = "pad ready";
+        padTitle.textContent = "NOW"; padSub.textContent = "Click immediately!";
+      }, 1100 + Math.random() * 2300);
+    }
+
+    function updateStats() {
+      document.getElementById("round").textContent = `${Math.min(5, round + 1)} / 5`;
+      document.getElementById("avg").textContent = times.length ? `${Math.round(times.reduce((a, b) => a + b, 0) / times.length)} ms` : "—";
+      document.getElementById("best").textContent = bestScore;
+    }
+
+    function handleAction() {
+      if (phase === "idle" || phase === "result") {
+        if (round >= 5 || phase === "idle") { round = 0; times = []; }
+        updateStats(); startWaiting(); return;
+      }
+      if (phase === "waiting") {
+        clearTimeout(timer); phase = "result"; pad.className = "pad early";
+        padTitle.textContent = "Too Soon"; padSub.textContent = "Click to retry this round."; return;
+      }
+      if (phase === "ready") {
+        const ms = Math.max(1, Math.round(performance.now() - readyAt));
+        times.push(ms); round += 1; phase = "result"; pad.className = "pad";
+        if (round >= 5) {
+          const avg = Math.round(times.reduce((a, b) => a + b, 0) / times.length);
+          const seriesScore = Math.max(100, 1200 - avg * 2);
+          if (seriesScore > bestScore) bestScore = seriesScore;
+          padTitle.textContent = `Average: ${avg} ms`;
+          padSub.textContent = `Series score ${seriesScore}. Click to run another 5 rounds.`;
+          updateStats(); notifySave(Math.max(1, Math.floor(seriesScore / 200)), seriesScore, avg);
+        } else {
+          padTitle.textContent = `${ms} ms`; padSub.textContent = "Click for next round."; updateStats();
+        }
+      }
+    }
+
+    pad.addEventListener("pointerdown", handleAction);
+    pad.addEventListener("keydown", (e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); handleAction(); } });
+    if (window.parent !== window) window.parent.postMessage({ type: "BIRD_MATH_READY", gameId: GAME_ID }, window.location.origin);
+  </script>
+</body>
+</html>

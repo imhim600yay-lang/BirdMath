@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prism Break — bird math</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #0c0d10; color: #f3f4f6; font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; user-select: none; }
+    .hud { width: min(94vw, 560px); display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 13px; color: #9ca3af; }
+    .hud strong { color: #f3f4f6; font-family: ui-monospace, monospace; }
+    canvas { width: min(94vw, 560px); aspect-ratio: 4 / 3; max-height: 76vh; background: #13151a; border: 1px solid #252932; border-radius: 6px; touch-action: none; }
+    .controls { margin-top: 10px; display: flex; gap: 10px; align-items: center; font-size: 12px; color: #6b7280; }
+    button { background: #1b1e25; color: #f3f4f6; border: 1px solid #343a46; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; }
+    button:hover { border-color: #e09f3e; }
+  </style>
+</head>
+<body>
+  <div class="hud"><span>Score: <strong id="score">0</strong></span><span>Level: <strong id="level">1</strong></span><span>Lives: <strong id="lives">3</strong></span><span>Best: <strong id="best">0</strong></span></div>
+  <canvas id="stage" width="560" height="420"></canvas>
+  <div class="controls"><button id="restart-btn" type="button">Reset Run</button><span>Move mouse, touch, or A / D / Arrow keys</span></div>
+  <script>
+    const GAME_ID = "prism-break";
+    const canvas = document.getElementById("stage"), ctx = canvas.getContext("2d");
+    let score = 0, bestScore = 0, level = 1, lives = 3, gameOver = false;
+    let paddle = { w: 96, h: 12, x: 232, y: 392 };
+    let ball = { x: 280, y: 374, dx: 3.6, dy: -3.8, r: 7 };
+    let bricks = [], keys = { left: false, right: false };
+
+    function notifySave() {
+      if (window.parent === window) return;
+      window.parent.postMessage({ type: "BIRD_MATH_SAVE", gameId: GAME_ID, payload: { currentLevel: level, highScore: bestScore, progressData: { unlockedLevel: level } } }, window.location.origin);
+    }
+
+    window.addEventListener("message", (event) => {
+      if (event.origin !== window.location.origin) return;
+      const msg = event.data;
+      if (msg && msg.type === "BIRD_MATH_LOAD_SAVE" && msg.gameId === GAME_ID && msg.saveData) {
+        bestScore = Math.max(bestScore, Number(msg.saveData.highScore || 0));
+        const savedLevel = Number(msg.saveData.currentLevel || 1);
+        if (score === 0 && savedLevel > 1 && savedLevel > level) { level = savedLevel; buildBricks(); resetBall(); }
+        updateHud();
+      }
+    });
+
+    function buildBricks() {
+      bricks = [];
+      const cols = 8, rows = Math.min(6, 3 + level), pad = 8, bw = (canvas.width - 40 - pad * (cols - 1)) / cols;
+      const colors = ["#e09f3e", "#d1d5db", "#6b7280", "#34d399", "#9ca3af", "#e09f3e"];
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+        bricks.push({ x: 20 + c * (bw + pad), y: 36 + r * 24, w: bw, h: 16, alive: true, color: colors[r % colors.length] });
+      }
+    }
+
+    function resetBall() {
+      ball.x = paddle.x + paddle.w / 2; ball.y = paddle.y - 10;
+      const speed = Math.min(6.4, 3.6 + (level - 1) * 0.4);
+      ball.dx = (Math.random() > 0.5 ? 1 : -1) * speed; ball.dy = -speed;
+    }
+
+    function resetGame() {
+      score = 0; level = 1; lives = 3; gameOver = false;
+      paddle.x = (canvas.width - paddle.w) / 2; buildBricks(); resetBall(); updateHud();
+    }
+
+    function updateHud() {
+      document.getElementById("score").textContent = score;
+      document.getElementById("level").textContent = level;
+      document.getElementById("lives").textContent = lives;
+      document.getElementById("best").textContent = bestScore;
+    }
+
+    function loop() {
+      if (!gameOver) {
+        if (keys.left) paddle.x -= 6.5;
+        if (keys.right) paddle.x += 6.5;
+        paddle.x = Math.max(8, Math.min(canvas.width - paddle.w - 8, paddle.x));
+        ball.x += ball.dx; ball.y += ball.dy;
+        if (ball.x - ball.r < 0) { ball.x = ball.r; ball.dx *= -1; }
+        if (ball.x + ball.r > canvas.width) { ball.x = canvas.width - ball.r; ball.dx *= -1; }
+        if (ball.y - ball.r < 0) { ball.y = ball.r; ball.dy *= -1; }
+
+        if (ball.dy > 0 && ball.y + ball.r >= paddle.y && ball.y - ball.r <= paddle.y + paddle.h && ball.x >= paddle.x && ball.x <= paddle.x + paddle.w) {
+          const hit = (ball.x - (paddle.x + paddle.w / 2)) / (paddle.w / 2), speed = Math.hypot(ball.dx, ball.dy);
+          ball.dx = hit * speed * 0.92;
+          ball.dy = -Math.max(2.2, Math.sqrt(Math.max(4, speed * speed - ball.dx * ball.dx)));
+        }
+
+        let remaining = 0;
+        for (const b of bricks) {
+          if (!b.alive) continue;
+          remaining++;
+          if (ball.x + ball.r > b.x && ball.x - ball.r < b.x + b.w && ball.y + ball.r > b.y && ball.y - ball.r < b.y + b.h) {
+            b.alive = false; remaining--; ball.dy *= -1; score += 20;
+            if (score > bestScore) bestScore = score;
+            updateHud(); break;
+          }
+        }
+        if (remaining === 0) {
+          level += 1; score += 100; if (score > bestScore) bestScore = score;
+          buildBricks(); resetBall(); updateHud(); notifySave();
+        }
+        if (ball.y - ball.r > canvas.height) {
+          lives -= 1; updateHud();
+          if (lives <= 0) { gameOver = true; notifySave(); } else resetBall();
+        }
+      }
+
+      ctx.fillStyle = "#13151a"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      for (const b of bricks) { if (b.alive) { ctx.fillStyle = b.color; ctx.fillRect(b.x, b.y, b.w, b.h); } }
+      ctx.fillStyle = "#f3f4f6"; ctx.fillRect(paddle.x, paddle.y, paddle.w, paddle.h);
+      ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2); ctx.fillStyle = "#e09f3e"; ctx.fill();
+
+      if (gameOver) {
+        ctx.fillStyle = "rgba(12,13,16,0.8)"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#f3f4f6"; ctx.textAlign = "center"; ctx.font = "600 22px sans-serif";
+        ctx.fillText("Game Over", canvas.width / 2, canvas.height / 2 - 8);
+        ctx.fillStyle = "#9ca3af"; ctx.font = "14px sans-serif";
+        ctx.fillText("Click Reset Run to play again", canvas.width / 2, canvas.height / 2 + 18);
+      }
+      requestAnimationFrame(loop);
+    }
+
+    canvas.addEventListener("pointermove", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      paddle.x = Math.max(8, Math.min(canvas.width - paddle.w - 8, ((e.clientX - rect.left) / rect.width) * canvas.width - paddle.w / 2));
+    });
+    window.addEventListener("keydown", (e) => { if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = true; if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = true; });
+    window.addEventListener("keyup", (e) => { if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = false; if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = false; });
+    document.getElementById("restart-btn").addEventListener("click", resetGame);
+
+    resetGame(); requestAnimationFrame(loop);
+    if (window.parent !== window) window.parent.postMessage({ type: "BIRD_MATH_READY", gameId: GAME_ID }, window.location.origin);
+  </script>
+</body>
+</html>

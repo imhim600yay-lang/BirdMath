@@ -1,0 +1,108 @@
+{
+  "games": [
+    {
+      "id": "serpent",
+      "title": "Serpent",
+      "description": "Precision grid-based snake with progressive speed levels and persistent high scores.",
+      "category": "Arcade",
+      "thumbnail": "assets/thumbnails/serpent.svg",
+      "url": "games/serpent/index.html",
+      "dateAdded": "2025-02-18",
+      "featured": true,
+      "popularity": 1840,
+      "supportsSave": true,
+      "iframe": { "allowFullscreen": true, "loading": "eager" }
+    },
+    {
+      "id": "prism-break",
+      "title": "Prism Break",
+      "description": "Multi-stage brick breaker with combo scoring, paddle angles, and level progression.",
+      "category": "Arcade",
+      "thumbnail": "assets/thumbnails/prism-break.svg",
+      "url": "games/prism-break/index.html",
+      "dateAdded": "2025-02-20",
+      "featured": true,
+      "popularity": 1620,
+      "supportsSave": true,
+      "iframe": { "allowFullscreen": true, "loading": "eager" }
+    },
+    {
+      "id": "drift-ascent",
+      "title": "Drift Ascent",
+      "description": "Navigate a geometric glider through shifting vertical gates using tight momentum control.",
+      "category": "Action",
+      "thumbnail": "assets/thumbnails/drift-ascent.svg",
+      "url": "games/drift-ascent/index.html",
+      "dateAdded": "2025-02-22",
+      "featured": true,
+      "popularity": 1490,
+      "supportsSave": true,
+      "iframe": { "allowFullscreen": true, "loading": "eager" }
+    },
+    {
+      "id": "apex-lane",
+      "title": "Apex Lane",
+      "description": "High-speed four-lane highway dodger with increasing traffic density and distance tiers.",
+      "category": "Racing",
+      "thumbnail": "assets/thumbnails/apex-lane.svg",
+      "url": "games/apex-lane/index.html",
+      "dateAdded": "2025-02-24",
+      "featured": true,
+      "popularity": 1375,
+      "supportsSave": true,
+      "iframe": { "allowFullscreen": true, "loading": "lazy" }
+    },
+    {
+      "id": "velocity-pong",
+      "title": "Velocity Pong",
+      "description": "Fast-paced rally court match against an adaptive opponent with accelerating ball physics.",
+      "category": "Sports",
+      "thumbnail": "assets/thumbnails/velocity-pong.svg",
+      "url": "games/velocity-pong/index.html",
+      "dateAdded": "2025-02-25",
+      "featured": false,
+      "popularity": 1210,
+      "supportsSave": true,
+      "iframe": { "allowFullscreen": true, "loading": "lazy" }
+    },
+    {
+      "id": "pulse-reflex",
+      "title": "Pulse Reflex",
+      "description": "Reaction-time benchmark and precision target rounds tracking your fastest millisecond splits.",
+      "category": "Casual",
+      "thumbnail": "assets/thumbnails/pulse-reflex.svg",
+      "url": "games/pulse-reflex/index.html",
+      "dateAdded": "2025-02-26",
+      "featured": false,
+      "popularity": 1130,
+      "supportsSave": true,
+      "iframe": { "allowFullscreen": true, "loading": "lazy" }
+    },
+    {
+      "id": "signal-grid",
+      "title": "Signal Grid",
+      "description": "Tactical lights-out logic grid where every toggle flips orthogonal nodes across escalating stages.",
+      "category": "Strategy",
+      "thumbnail": "assets/thumbnails/signal-grid.svg",
+      "url": "games/signal-grid/index.html",
+      "dateAdded": "2025-02-27",
+      "featured": false,
+      "popularity": 1045,
+      "supportsSave": true,
+      "iframe": { "allowFullscreen": true, "loading": "lazy" }
+    },
+    {
+      "id": "tile-shift",
+      "title": "Tile Shift",
+      "description": "Clean 4x4 sliding number-merge puzzle designed for quick strategic sessions.",
+      "category": "Puzzle",
+      "thumbnail": "assets/thumbnails/tile-shift.svg",
+      "url": "games/tile-shift/index.html",
+      "dateAdded": "2025-02-28",
+      "featured": false,
+      "popularity": 980,
+      "supportsSave": false,
+      "iframe": { "allowFullscreen": true, "loading": "lazy" }
+    }
+  ]
+}

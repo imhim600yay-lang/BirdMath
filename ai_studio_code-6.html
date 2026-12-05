@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Velocity Pong — bird math</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #0c0d10; color: #f3f4f6; font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; user-select: none; }
+    .hud { width: min(94vw, 560px); display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 13px; color: #9ca3af; }
+    .hud strong { color: #f3f4f6; font-family: ui-monospace, monospace; }
+    canvas { width: min(94vw, 560px); aspect-ratio: 16 / 10; max-height: 75vh; background: #13151a; border: 1px solid #252932; border-radius: 6px; touch-action: none; }
+    .controls { margin-top: 10px; display: flex; gap: 10px; align-items: center; font-size: 12px; color: #6b7280; }
+    button { background: #1b1e25; color: #f3f4f6; border: 1px solid #343a46; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="hud"><span>Rally: <strong id="score">0</strong></span><span>Match: <strong id="match">0 - 0</strong></span><span>Best Rally: <strong id="best">0</strong></span></div>
+  <canvas id="court" width="560" height="350"></canvas>
+  <div class="controls"><button id="restart-btn" type="button">Reset Match</button><span>Move mouse, touch, or Up / Down arrows</span></div>
+  <script>
+    const GAME_ID = "velocity-pong";
+    const canvas = document.getElementById("court"), ctx = canvas.getContext("2d");
+    let player = { x: 18, y: 135, w: 10, h: 74 }, cpu = { x: canvas.width - 28, y: 135, w: 10, h: 74 }, ball = { x: 280, y: 175, vx: 4.2, vy: 2.6, r: 7 };
+    let rally = 0, bestRally = 0, pPoints = 0, cPoints = 0, keys = { up: false, down: false };
+
+    function notifySave() {
+      if (window.parent === window) return;
+      window.parent.postMessage({ type: "BIRD_MATH_SAVE", gameId: GAME_ID, payload: { currentLevel: Math.max(1, pPoints + 1), highScore: bestRally, progressData: { playerWins: pPoints, cpuWins: cPoints } } }, window.location.origin);
+    }
+
+    window.addEventListener("message", (event) => {
+      if (event.origin !== window.location.origin) return;
+      const msg = event.data;
+      if (msg && msg.type === "BIRD_MATH_LOAD_SAVE" && msg.gameId === GAME_ID && msg.saveData) {
+        bestRally = Math.max(bestRally, Number(msg.saveData.highScore || 0));
+        updateHud();
+      }
+    });
+
+    function updateHud() {
+      document.getElementById("score").textContent = rally;
+      document.getElementById("match").textContent = `${pPoints} - ${cPoints}`;
+      document.getElementById("best").textContent = bestRally;
+    }
+
+    function serve(dir) { rally = 0; ball.x = canvas.width / 2; ball.y = canvas.height / 2; ball.vx = dir * 4.3; ball.vy = (Math.random() * 2 - 1) * 3.2; updateHud(); }
+    function resetMatch() { pPoints = 0; cPoints = 0; player.y = 138; cpu.y = 138; serve(1); }
+
+    function step() {
+      if (keys.up) player.y -= 5.5;
+      if (keys.down) player.y += 5.5;
+      player.y = Math.max(6, Math.min(canvas.height - player.h - 6, player.y));
+
+      const targetY = ball.y - cpu.h / 2, cpuSpeed = Math.min(5.2, 3.3 + rally * 0.12);
+      if (cpu.y < targetY - 4) cpu.y += cpuSpeed; else if (cpu.y > targetY + 4) cpu.y -= cpuSpeed;
+      cpu.y = Math.max(6, Math.min(canvas.height - cpu.h - 6, cpu.y));
+
+      ball.x += ball.vx; ball.y += ball.vy;
+      if (ball.y - ball.r < 0) { ball.y = ball.r; ball.vy *= -1; }
+      if (ball.y + ball.r > canvas.height) { ball.y = canvas.height - ball.r; ball.vy *= -1; }
+
+      if (ball.vx < 0 && ball.x - ball.r <= player.x + player.w && ball.x + ball.r >= player.x && ball.y >= player.y && ball.y <= player.y + player.h) {
+        ball.vx = Math.min(9.5, Math.abs(ball.vx) * 1.05);
+        ball.vy = ((ball.y - (player.y + player.h / 2)) / (player.h / 2)) * 5.2;
+        rally += 1; if (rally > bestRally) bestRally = rally; updateHud();
+      }
+      if (ball.vx > 0 && ball.x + ball.r >= cpu.x && ball.x - ball.r <= cpu.x + cpu.w && ball.y >= cpu.y && ball.y <= cpu.y + cpu.h) {
+        ball.vx = -Math.min(9.5, Math.abs(ball.vx) * 1.05);
+        ball.vy = ((ball.y - (cpu.y + cpu.h / 2)) / (cpu.h / 2)) * 5.2;
+      }
+
+      if (ball.x < -12) { cPoints += 1; notifySave(); serve(1); }
+      else if (ball.x > canvas.width + 12) { pPoints += 1; notifySave(); serve(-1); }
+
+      ctx.fillStyle = "#13151a"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = "#252932"; ctx.setLineDash([8, 8]); ctx.beginPath(); ctx.moveTo(canvas.width / 2, 0); ctx.lineTo(canvas.width / 2, canvas.height); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = "#e09f3e"; ctx.fillRect(player.x, player.y, player.w, player.h);
+      ctx.fillStyle = "#9ca3af"; ctx.fillRect(cpu.x, cpu.y, cpu.w, cpu.h);
+      ctx.fillStyle = "#f3f4f6"; ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2); ctx.fill();
+      requestAnimationFrame(step);
+    }
+
+    canvas.addEventListener("pointermove", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      player.y = Math.max(6, Math.min(canvas.height - player.h - 6, ((e.clientY - rect.top) / rect.height) * canvas.height - player.h / 2));
+    });
+    window.addEventListener("keydown", (e) => { if (e.key === "ArrowUp" || e.key === "w") { e.preventDefault(); keys.up = true; } if (e.key === "ArrowDown" || e.key === "s") { e.preventDefault(); keys.down = true; } });
+    window.addEventListener("keyup", (e) => { if (e.key === "ArrowUp" || e.key === "w") keys.up = false; if (e.key === "ArrowDown" || e.key === "s") keys.down = false; });
+    document.getElementById("restart-btn").addEventListener("click", resetMatch);
+
+    resetMatch(); requestAnimationFrame(step);
+    if (window.parent !== window) window.parent.postMessage({ type: "BIRD_MATH_READY", gameId: GAME_ID }, window.location.origin);
+  </script>
+</body>
+</html>
